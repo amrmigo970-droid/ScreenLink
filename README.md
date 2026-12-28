@@ -44,4 +44,4 @@ phone, the phone's microphone on the PC. Lock, restart and shut down the PC from
 
 ## License
 
-MIT. Copyright &copy; 2026 Mego Studio. See [LICENSE](LICENSE).
+MIT. Copyright &copy; 2026 Migo Studio. See [LICENSE](LICENSE).

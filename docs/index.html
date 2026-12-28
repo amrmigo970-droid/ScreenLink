@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ScreenLink - your phone and your computer, on one screen</title>
+<meta name="description" content="ScreenLink mirrors your Windows PC screen on your Android phone, and the phone on the PC, over your own Wi-Fi. Sound, file transfer, clipboard and remote control both ways. No account, no cloud, no internet. Free under the MIT licence.">
+<meta name="theme-color" content="#0b0c0f">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%2064%2064'%3E%3Crect%20width='64'%20height='64'%20rx='16'%20fill='%23f0b13c'/%3E%3Crect%20x='13'%20y='17'%20width='38'%20height='25'%20rx='5'%20fill='none'%20stroke='%231a1204'%20stroke-width='4'/%3E%3Cpath%20d='M32%2042v6M25%2048h14'%20stroke='%231a1204'%20stroke-width='4'%20stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="canonical" href="https://amrmigo970-droid.github.io/ScreenLink/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="ScreenLink - your phone and your computer, on one screen">
+<meta property="og:description" content="Screen mirroring, sound, file transfer, clipboard and remote control between a Windows PC and an Android phone, over your own Wi-Fi. No account, no cloud, no internet.">
+<meta property="og:url" content="https://amrmigo970-droid.github.io/ScreenLink/">
+<meta property="og:image" content="https://amrmigo970-droid.github.io/ScreenLink/images/banner.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b0c0f;
+    --panel:#17181d;
+    --panel-2:#101115;
+    --ink:#f4f0e7;
+    --muted:#a4a8b0;
+    --line:rgba(244,240,231,.12);
+    --amber:#f0b13c;
+    --amber-soft:rgba(240,177,60,.14);
+    --amber-ink:#1a1204;
+    --radius:20px;
+    --max:1120px;
+  }
+  *,*::before,*::after{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--ink);
+    font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    font-size:17px;
+    line-height:1.65;
+    -webkit-font-smoothing:antialiased;
+  }
+  img,video{max-width:100%;display:block}
+  a{color:var(--amber);text-decoration:none}
+  a:hover{text-decoration:underline}
+  .wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
+
+  /* ---------- header ---------- */
+  .head{
+    position:sticky;top:0;z-index:20;
+    background:rgba(11,12,15,.82);
+    backdrop-filter:saturate(140%) blur(12px);
+    border-bottom:1px solid var(--line);
+  }
+  .head-in{display:flex;align-items:center;gap:16px;height:64px}
+  .brand{display:flex;align-items:center;gap:10px;font-weight:800;letter-spacing:-.02em;font-size:18px;color:var(--ink)}
+  .brand:hover{text-decoration:none}
+  .brand-dot{width:10px;height:10px;border-radius:3px;background:var(--amber);box-shadow:0 0 18px rgba(240,177,60,.55)}
+  .head nav{margin-left:auto;display:flex;align-items:center;gap:22px}
+  .head nav a{color:var(--muted);font-size:15px;font-weight:500}
+  .head nav a:hover{color:var(--ink);text-decoration:none}
+  .head .btn{padding:9px 16px;font-size:14px}
+  .head nav a.btn{color:var(--amber-ink)}
+
+  /* ---------- buttons ---------- */
+  .btn{
+    display:inline-flex;align-items:center;gap:10px;
+    padding:15px 26px;border-radius:14px;
+    font-weight:700;font-size:16px;letter-spacing:-.01em;
+    border:1px solid transparent;transition:transform .15s ease, background .15s ease, border-color .15s ease;
+    text-decoration:none;
+  }
+  .btn:hover{text-decoration:none;transform:translateY(-1px)}
+  .btn-primary{background:var(--amber);color:var(--amber-ink)}
+  .btn-primary:hover{background:#f7bd52}
+  .btn-ghost{background:transparent;color:var(--ink);border-color:rgba(244,240,231,.28)}
+  .btn-ghost:hover{border-color:var(--ink);background:rgba(244,240,231,.05)}
+  .btn small{font-weight:600;font-size:12px;opacity:.62;letter-spacing:0}
+
+  /* ---------- hero ---------- */
+  .hero{padding:40px 0 8px;position:relative}
+  .hero::before{
+    content:"";position:absolute;inset:0 0 auto 0;height:520px;pointer-events:none;
+    background:radial-gradient(70% 60% at 50% 0%,rgba(240,177,60,.13),rgba(240,177,60,0) 70%);
+  }
+  .hero .wrap{position:relative}
+  .banner{border-radius:22px;border:1px solid var(--line);width:100%}
+  .hero-actions{display:flex;flex-wrap:wrap;gap:14px;justify-content:center;margin:30px 0 0}
+  .hero-note{text-align:center;color:var(--muted);font-size:14.5px;margin:16px 0 0}
+
+  /* ---------- strips ---------- */
+  .strip{margin:34px auto 0}
+  .strip img{width:100%;border-radius:16px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin:34px auto 0}
+  .stat{border:1px solid var(--line);border-radius:18px;padding:26px 24px 24px;background:var(--panel)}
+  .stat b{display:block;font-size:clamp(30px,3.4vw,44px);font-weight:800;letter-spacing:-.035em;color:var(--amber);line-height:1.05}
+  .stat span{display:block;font-size:16px;font-weight:700;color:var(--ink);margin-top:6px}
+  .stat small{display:block;font-size:13.5px;color:var(--muted);margin-top:8px;line-height:1.45}
+  .stat.cream{background:#f4f0e7;border-color:#f4f0e7}
+  .stat.cream b,.stat.cream span{color:#14151a}
+  .stat.cream small{color:#5b5f68}
+  .stat.amber{background:var(--amber);border-color:var(--amber)}
+  .stat.amber b,.stat.amber span{color:var(--amber-ink)}
+  .stat.amber small{color:rgba(26,18,4,.72)}
+  .badges{margin:22px auto 0;opacity:.95}
+
+  /* ---------- demo ---------- */
+  .demo-wrap{margin:46px auto 0;background:var(--panel-2);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+  .demo-wrap video{border-radius:12px;width:100%;background:#000}
+  .demo-cap{text-align:center;color:var(--muted);font-size:14px;margin:14px 0 2px}
+
+  /* ---------- sections ---------- */
+  .section{padding:64px 0 0}
+  .eyebrow{
+    display:inline-block;font-size:12.5px;font-weight:700;letter-spacing:.14em;text-transform:uppercase;
+    color:var(--amber);margin:0 0 14px
+  }
+  h2{font-size:clamp(26px,3.3vw,36px);line-height:1.18;letter-spacing:-.025em;margin:0 0 16px;font-weight:800}
+  h3{font-size:19px;letter-spacing:-.015em;margin:0 0 8px;font-weight:700}
+  p{margin:0 0 16px;color:var(--muted)}
+  p strong{color:var(--ink);font-weight:600}
+  .lede{font-size:19px;max-width:70ch}
+
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:30px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:28px}
+  .card p{margin:0;font-size:16px}
+  .card.amber{background:var(--amber);border-color:var(--amber)}
+  .card.amber h3,.card.amber p{color:var(--amber-ink)}
+  .card.amber p{opacity:.82}
+
+  .shots{margin:34px auto 0}
+  .shots img{width:100%;border-radius:18px;border:1px solid var(--line)}
+  .shots.narrow{max-width:820px}
+
+  /* ---------- steps ---------- */
+  .steps{list-style:none;counter-reset:s;margin:28px 0 0;padding:0;display:grid;gap:14px}
+  .steps li{counter-increment:s;position:relative;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 26px 22px 74px}
+  .steps li::before{
+    content:counter(s);position:absolute;left:24px;top:20px;
+    width:32px;height:32px;border-radius:10px;background:var(--amber-soft);color:var(--amber);
+    display:grid;place-items:center;font-weight:800;font-size:15px
+  }
+  .steps p{margin:0;font-size:16px}
+  code{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:.92em;background:rgba(244,240,231,.08);border:1px solid var(--line);padding:2px 6px;border-radius:6px;color:var(--ink)}
+
+  /* ---------- notes ---------- */
+  .notes{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:28px}
+  .note{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:24px}
+  .note h3{font-size:16.5px}
+  .note p{margin:0;font-size:15.5px}
+
+  /* ---------- download ---------- */
+  .download{
+    margin:72px 0 0;background:linear-gradient(180deg,rgba(240,177,60,.12),rgba(240,177,60,.03));
+    border:1px solid rgba(240,177,60,.28);border-radius:26px;padding:46px 34px;text-align:center
+  }
+  .download h2{margin-bottom:10px}
+  .download p{max-width:60ch;margin:0 auto}
+  .download .hero-actions{margin-top:26px}
+  .dl-meta{color:var(--muted);font-size:14px;margin-top:18px}
+  .dl-meta a{color:var(--ink);text-decoration:underline;text-decoration-color:rgba(244,240,231,.35);text-underline-offset:3px}
+
+  /* ---------- footer ---------- */
+  footer{border-top:1px solid var(--line);margin-top:72px;padding:34px 0 56px;color:var(--muted);font-size:14.5px}
+  .foot-in{display:flex;flex-wrap:wrap;gap:18px;align-items:center;justify-content:space-between}
+  .foot-links{display:flex;flex-wrap:wrap;gap:22px}
+  .foot-links a{color:var(--muted)}
+  .foot-links a:hover{color:var(--ink)}
+
+  @media (max-width:900px){
+    .stats{grid-template-columns:1fr 1fr;gap:12px}
+    .cards{grid-template-columns:1fr}
+    .notes{grid-template-columns:1fr}
+    .head nav a:not(.btn){display:none}
+    .section{padding-top:52px}
+  }
+  @media (max-width:560px){
+    body{font-size:16px}
+    .badges{display:none}
+    .stat{padding:18px 16px 16px;border-radius:14px}
+    .stat b{font-size:30px}
+    .stat span{font-size:14px}
+    .stat small{font-size:12px}
+    .hero{padding-top:26px}
+    .banner{border-radius:16px}
+    .btn{width:100%;justify-content:center}
+    .head-in{height:58px}
+    .demo-wrap{padding:8px;border-radius:16px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *{transition:none!important}
+  }
+</style>
+</head>
+<body>
+
+<header class="head">
+  <div class="wrap head-in">
+    <a class="brand" href="./"><span class="brand-dot" aria-hidden="true"></span>ScreenLink</a>
+    <nav>
+      <a href="#what">What it does</a>
+      <a href="#start">How to start</a>
+      <a href="https://github.com/amrmigo970-droid/ScreenLink" rel="noopener">GitHub</a>
+      <a class="btn btn-primary" href="https://github.com/amrmigo970-droid/ScreenLink/releases/tag/v3.3.5">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+  <section class="hero">
+    <div class="wrap">
+      <h1 class="sr-only" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap">ScreenLink - screen mirroring, sound, files, clipboard and remote control between a Windows PC and an Android phone over Wi-Fi</h1>
+      <img class="banner" src="images/banner.png" alt="ScreenLink: your phone and your computer, on one screen.">
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="https://github.com/amrmigo970-droid/ScreenLink/releases/tag/v3.3.5">Download for Windows <small>1.4 MB .zip</small></a>
+        <a class="btn btn-ghost" href="https://github.com/amrmigo970-droid/ScreenLink/releases/tag/v3.3.5">Download for Android <small>1.9 MB .apk</small></a>
+      </div>
+      <p class="hero-note">Windows 10 and 11 &middot; Android 8 and up &middot; same Wi-Fi &middot; free, no account, no ads</p>
+    </div>
+  </section>
+
+  <div class="wrap stats">
+    <div class="stat"><b>0</b><span>Accounts</span><small>No sign-up, no email, no password.</small></div>
+    <div class="stat cream"><b>0</b><span>Internet</span><small>Everything runs on your own Wi-Fi.</small></div>
+    <div class="stat amber"><b>2-way</b><span>Everything</span><small>Files, clipboard, sound and control go both directions.</small></div>
+    <div class="stat"><b>Free</b><span>MIT licensed</span><small>No trial, no ads, no pro version.</small></div>
+  </div>
+
+  <div class="wrap badges">
+    <img src="images/badges.png" alt="Windows, Android, same Wi-Fi, no internet, no account, MIT license, version 3.3.5.">
+  </div>
+
+  <div class="wrap demo-wrap">
+    <video src="media/screenlink-demo.mp4" autoplay muted loop playsinline controls></video>
+    <p class="demo-cap">The whole thing, recorded on the real build. <a href="media/screenlink-demo.mp4">Same clip as MP4</a>.</p>
+  </div>
+
+  <section class="section" id="what">
+    <div class="wrap">
+      <span class="eyebrow">What it does</span>
+      <h2>Your PC screen on the phone. Your phone screen on the PC.</h2>
+      <div class="cards">
+        <div class="card">
+          <h3>The screen, both ways</h3>
+          <p>The PC's screen, either monitor or both, live on the phone. The phone's screen on the PC, and its camera as a PC camera. A screen recording from the phone lands on the PC.</p>
+        </div>
+        <div class="card">
+          <h3>Hands on both</h3>
+          <p>Click, type and scroll the PC from the phone, and the phone from the PC. The clipboard both ways. Files both ways, and a picture the phone sends lands in the gallery. Sound both ways. Lock, restart and shut down the PC from the phone.</p>
+        </div>
+        <div class="card amber">
+          <h3>Nothing leaves your Wi-Fi</h3>
+          <p>No account, no cloud, no internet connection. A code, or a QR, on your own network. Nothing is uploaded anywhere.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <span class="eyebrow">On the phone</span>
+      <h2>Eight things the phone does with the PC.</h2>
+      <p class="lede">The computer in your pocket, drive it with a mouse, files both ways, the phone as a camera, sound both ways, one clipboard, record the phone, and no internet needed.</p>
+      <div class="shots">
+        <img src="images/phone-grid.png" alt="Eight cards of ScreenLink on the phone: the computer in your pocket, drive it with a mouse, files both ways, the phone as a camera, sound both ways, one clipboard, record the phone, no internet needed.">
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <span class="eyebrow">On the PC</span>
+      <h2>One window, five tabs, the code always in reach.</h2>
+      <div class="shots narrow">
+        <img src="images/pc-cards.png" alt="Four cards of ScreenLink on the PC: it runs on your PC, send files both ways, copy and paste both ways, set it up once.">
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="start">
+    <div class="wrap">
+      <span class="eyebrow">Running it</span>
+      <h2>Three steps, on the same Wi-Fi.</h2>
+      <ol class="steps">
+        <li>
+          <h3>On the PC</h3>
+          <p>Run <code>ScreenLink.exe</code>. Windows asks about the firewall the first time: choose <strong>Allow</strong>. The window shows a code and a QR.</p>
+        </li>
+        <li>
+          <h3>On the phone</h3>
+          <p>Install the APK and open it. Type the code, or scan the QR. Both on the same Wi-Fi.</p>
+        </li>
+        <li>
+          <h3>That's it</h3>
+          <p>The phone can remember the computer, so next time it is one tap.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap">
+      <span class="eyebrow">Before you run it</span>
+      <h2>Four things worth knowing.</h2>
+      <div class="notes">
+        <div class="note">
+          <h3>Windows 10 or 11</h3>
+          <p>The program needs .NET Framework 4.8 and the WebView2 runtime.</p>
+        </div>
+        <div class="note">
+          <h3>Android 8.0 or newer</h3>
+          <p>The PC's sound on the phone needs Android 10 or newer.</p>
+        </div>
+        <div class="note">
+          <h3>SmartScreen may warn you</h3>
+          <p>The program is not code-signed yet: <strong>More info</strong>, then <strong>Run anyway</strong>.</p>
+        </div>
+        <div class="note">
+          <h3>The code is the only protection</h3>
+          <p>Anyone on your Wi-Fi with the code can connect, so keep it to yourself and change it when you want to.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="wrap">
+    <div class="download" id="download">
+      <span class="eyebrow">Download</span>
+      <h2>Get ScreenLink 3.3.5</h2>
+      <p>Windows program and Android app, on the latest release. Free, MIT licensed, no sign-up.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="https://github.com/amrmigo970-droid/ScreenLink/releases/tag/v3.3.5">Download for Windows <small>1.4 MB .zip</small></a>
+        <a class="btn btn-ghost" href="https://github.com/amrmigo970-droid/ScreenLink/releases/tag/v3.3.5">Download for Android <small>1.9 MB .apk</small></a>
+      </div>
+      <p class="dl-meta">Latest release: v3.3.5 &middot; <a href="https://github.com/amrmigo970-droid/ScreenLink/releases">all releases</a> &middot; <a href="https://github.com/amrmigo970-droid/ScreenLink">source code</a></p>
+    </div>
+  </div>
+
+</main>
+
+<footer>
+  <div class="wrap foot-in">
+    <div>
+      <strong style="color:var(--ink)">ScreenLink</strong> &middot; MIT licence &middot; Copyright &copy; 2026 Migo Studio
+    </div>
+    <div class="foot-links">
+      <a href="https://github.com/amrmigo970-droid/ScreenLink">GitHub</a>
+      <a href="https://github.com/amrmigo970-droid/ScreenLink/releases">Releases</a>
+      <a href="https://github.com/amrmigo970-droid/ScreenLink/issues">Issues</a>
+      <a href="https://github.com/amrmigo970-droid/ScreenLink/blob/main/LICENSE">Licence</a>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
