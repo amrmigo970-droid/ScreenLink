@@ -1,0 +1,68 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>WinExe</OutputType>
+    <LangVersion>7.3</LangVersion>
+    <AssemblyName>ScreenLink</AssemblyName>
+    <RootNamespace>ScreenLink</RootNamespace>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>../icons/icon-amber.ico</ApplicationIcon>
+    <Platforms>AnyCPU</Platforms>
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <Prefer32Bit>false</Prefer32Bit>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../src/Server.cs" />
+    <Compile Include="../src/Sockets.cs" />
+    <Compile Include="../src/Recorder.cs" />
+    <Compile Include="../src/Cam.cs" />
+    <Compile Include="../src/Mic.cs" />
+    <Compile Include="../src/Clip.cs" />
+    <Compile Include="../src/Windows.cs" />
+    <Compile Include="../src/Marker.cs" />
+    <Compile Include="../src/Clock.cs" />
+    <Compile Include="../src/Volume.cs" />
+    <Compile Include="../src/Pointer.cs" />
+    <Compile Include="../src/PhAudio.cs" />
+    <Compile Include="../src/Firewall.cs" />
+    <Compile Include="../src/Lang.cs" />
+    <Compile Include="../src/App.cs" />
+    <Compile Include="../src/Qr.cs" />
+    <Compile Include="../src/Icons.cs" />
+    <Compile Include="../src/IconWin.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2592.51" />
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../page.html" LogicalName="res.page.html" />
+    <EmbeddedResource Include="../pc.html" LogicalName="res.pc.html" />
+    <EmbeddedResource Include="../view.html" LogicalName="res.view.html" />
+    <EmbeddedResource Include="../icon.png" LogicalName="res.icon.png" />
+    <EmbeddedResource Include="../favicon.png" LogicalName="res.favicon.png" />
+    <EmbeddedResource Include="../icons/icon-amber.png" LogicalName="res.icon-amber.png" />
+    <EmbeddedResource Include="../icons/icon-amber.ico" LogicalName="res.icon-amber.ico" />
+    <EmbeddedResource Include="../icons/icon-blue.png" LogicalName="res.icon-blue.png" />
+    <EmbeddedResource Include="../icons/icon-blue.ico" LogicalName="res.icon-blue.ico" />
+    <EmbeddedResource Include="../icons/icon-green.png" LogicalName="res.icon-green.png" />
+    <EmbeddedResource Include="../icons/icon-green.ico" LogicalName="res.icon-green.ico" />
+    <EmbeddedResource Include="../icons/icon-violet.png" LogicalName="res.icon-violet.png" />
+    <EmbeddedResource Include="../icons/icon-violet.ico" LogicalName="res.icon-violet.ico" />
+    <EmbeddedResource Include="../icons/icon-pink.png" LogicalName="res.icon-pink.png" />
+    <EmbeddedResource Include="../icons/icon-pink.ico" LogicalName="res.icon-pink.ico" />
+    <EmbeddedResource Include="../icons/icon-cyan.png" LogicalName="res.icon-cyan.png" />
+    <EmbeddedResource Include="../icons/icon-cyan.ico" LogicalName="res.icon-cyan.ico" />
+    <EmbeddedResource Include="../icons/icon-red.png" LogicalName="res.icon-red.png" />
+    <EmbeddedResource Include="../icons/icon-red.ico" LogicalName="res.icon-red.ico" />
+    <EmbeddedResource Include="../icons/icon-slate.png" LogicalName="res.icon-slate.png" />
+    <EmbeddedResource Include="../icons/icon-slate.ico" LogicalName="res.icon-slate.ico" />
+    <EmbeddedResource Include="$(NuGetPackageRoot)microsoft.web.webview2/1.0.2592.51/lib/net462/Microsoft.Web.WebView2.Core.dll" LogicalName="res.Microsoft.Web.WebView2.Core.dll" />
+    <EmbeddedResource Include="$(NuGetPackageRoot)microsoft.web.webview2/1.0.2592.51/lib/net462/Microsoft.Web.WebView2.WinForms.dll" LogicalName="res.Microsoft.Web.WebView2.WinForms.dll" />
+    <EmbeddedResource Include="$(NuGetPackageRoot)microsoft.web.webview2/1.0.2592.51/runtimes/win-x64/native/WebView2Loader.dll" LogicalName="res.WebView2Loader.dll" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,201 @@
+ScreenLink — PC side. Notes for whoever picks this up.
+=====================================================
+
+WHAT THIS IS
+  ScreenLink.exe  : WinForms + WebView2 shell that serves the PC page and shows it in a
+                    window. Single process, tray icon, optional autostart.
+  server.ps1      : the same server as a plain PowerShell script (no install, no exe).
+  page.html       : the page the PHONE opens (phone mirrors the PC screen).
+  pc.html         : the page the PC shows (phone screen mirror, code, buttons, files).
+  view.html       : small helper page.
+  Both servers implement the same HTTP contract. Any change to one must go into the other:
+    - the exe side lives in src/*.cs
+    - the script side lives in server.ps1, and its inline C# is the block between
+      "$cs = @'" and "'@"  (that block is a copy of the C# classes; keep them in sync)
+
+VERSIONS (three places, all must match)
+  src/App.cs        : public const string Ver = "3.1.26";      -> exe version
+  server.ps1        : "v":"2.9.51" (4 places) and the window title 'ScreenLink 2.9.51'
+  README.txt        : first line "ScreenLink 2.9.51"
+
+BUILD THE EXE
+  cd exe
+  /workspace/.dotnet/dotnet build -c Release ScreenLink.csproj
+  cp exe/bin/Release/net48/ScreenLink.exe ScreenLink.exe
+  (net48 target, C# 5 language level: no string interpolation, no => members, no var in
+   foreach over tuples. Keep it C# 5 — the script side compiles the same code with Add-Type.)
+
+BUILD THE SCRIPT ZIP (never contains the exe)
+  zip -X ScreenLink-<ver>.zip Start.bat server.ps1 page.html pc.html view.html README.txt \
+      icon.png favicon.png icon.ico
+
+UPLOAD (both files), from this directory:
+  INSTINCT_USER_CHOSE_PUBLIC_HOST=gofile.io curl -s -F "file=@ScreenLink.exe" \
+      https://store8.gofile.io/contents/uploadfile
+  -> prints {"data":{"downloadPage":"https://gofile.io/d/XXXX"}}  copy the link verbatim.
+
+CHECKS THAT MUST PASS BEFORE ANY BUILD IS SENT
+  1. exe build, 0 errors.
+  2. server.ps1 parses in PowerShell:
+     /tmp/pwsh/pwsh -NoProfile -Command '$e=$null;$t=$null;[System.Management.Automation.Language.Parser]::ParseFile("/workspace/build281/server.ps1",[ref]$t,[ref]$e)|Out-Null; if($e.Count -gt 0){$e[0..3]|%{$_.Message}}else{"PARSE OK"}'
+  3. the inline C# block compiles as C# 5:  cd /tmp/cscheck && dotnet build -c Release p.csproj
+     (extract the block between "$cs = @'" and "'@" into block.cs first)
+  4. harness/harness.md below: 48 endpoint cases + 10 button values ("BUTTON VALUES OK"),
+     and the pairing harness 18/18.
+  5. node --check on the concatenated <script> blocks of pc.html.
+  6. headless chrome on pc.html: zero JS errors (see harness/README).
+
+HARD RULES LEARNED THE HARD WAY
+  - server.ps1 stays pure ASCII. PowerShell 5.1 reads a BOM-less .ps1 as ANSI, so Arabic
+    lives only in the .html files.
+  - pc.html: hardwareAcceleration 'prefer-software' is the safe default because Media
+    Foundation refuses stream heights above 1088. The page asks for hardware only when the
+    stream height is <= 1088, and falls back (twice refused, or silent for 3 s) and remembers
+    the refusal in localStorage('sl_sw').
+  - the phone's mirror stream: the server keeps the response open for 20 s of silence and
+    sends a zero-length heartbeat every 2 s; the page treats length 0 as a heartbeat.
+    Ending the response on a 2 s gap is what made the mirror cut out every few seconds.
+  - PhoneCast must NOT wipe spsFrame/ppsFrame/keyFrame when the phone disconnects. They are
+    decoder configuration. Wiping them left the next session with nothing to decode and the
+    picture never came back (3.1.25 bug, fixed in 3.1.26).
+  - AudioTap: the capture thread must stop when the last listener leaves (ClientDown ->
+    Stop()). An 8 ms WASAPI poll with no listener was a permanent 20-30% CPU burn.
+  - a click sends the move and the press in ONE SendInput call.
+  - every DC creation and blit is checked; a failed display slot gets a striped marker.
+  - nothing diagnostic may be silent: /status and the page's diag line carry the truth.
+  - do not ship without the user's approval. The parent agent owns delivery.
+
+3.2.0 — code change, camera, microphone, recording
+==================================================
+NEW FILES
+  src/Recorder.cs   AviWriter (MJPEG AVI, no ffmpeg) + RecMgr (start/stop/list/status).
+                    Checked on Linux: ffprobe reads the output as mjpeg with the right
+                    duration and ffmpeg decodes it with 0 errors.
+  src/Cam.cs        CamStore (newest JPEG + stats) and CamStreamer (MJPEG for the PC page).
+  src/Mic.cs        MicStore (newest PCM block, level, rate).
+  PROTOCOL-camera-record.md   what the phone side codes against. Keep it in step with the
+                    routes or the two sides drift.
+BOTH csprojs must list the three new files (exe/ScreenLink.csproj, harness/t.csproj).
+
+THE CODE CHANGE NOW LOGS EVERYTHING OUT
+  /setcode, /code/rotate and /rotate call Retire(prev) then DropSessions(): every live
+  stream (Streamer), the camera stream, the control socket and the phone feed are closed on
+  the spot. A retired code is remembered only to answer 403 with why:"stale" - it never
+  lets a request in. The 403 body is
+    {"ok":false,"error":"code required","why":"missing|bad|stale","changed":bool,"pair":"/pair"}
+  /pair?key= is the only unauthenticated route and is how the phone gets the new code
+  without a QR scan.
+  The gate also accepts the code in the query (?code= / k / key / c / token) and in the
+  X-Code and X-SL-Code headers, and compares case-insensitively.
+  /setcode answers ok:true even when the state file could not be written (saved:false,
+  warn:not_saved): the code HAS changed at that point, and ok:false made the page keep
+  showing a code the server no longer accepted.
+
+BOTH-SCREENS FIX
+  Windows.cs CaptureLoop: the composed multi-display frame was overwritten by the
+  single-display blit that ran right after it (srcDC is still the primary DC). Now
+  "if (!done && srcDC != IntPtr.Zero)".
+
+STREAM BODIES WITH A CONTENT-LENGTH
+  /cam/stream and /mic/stream read through BodyRead(), which stops at Content-Length
+  instead of waiting for the client to close. left starts at the FULL length: the bytes
+  already in `leftover` are part of the body and BodyRead counts them.
+
+RECORDING
+  Folder: D:\ScreenLink\Recordings when D: exists, else <exe folder>\Recordings (the answer
+  carries "fallback":true). Name: <label>_<yyyy-MM-dd_HH-mm-ss>.avi, spaces become -.
+  Frames are taken only when the picture changes, plus one every 2 s; the frame rate in
+  the header is worked out at Close from the real duration, so a still screen costs almost
+  nothing and the file still plays at the right speed. Capture keeps running while
+  recording even with no viewer (CaptureService.RecWanted).
+
+FIXED IN THIS BUILD
+  pc.html recordings list: it never rendered. esc() and humanSize() are declared inside the
+  file-list code's own scope, so the recordings block could not see them, and the TypeError
+  was swallowed by a catch whose message the /rec/status poll overwrote every 1.5 s. The
+  block now brings its own escH()/fmtSize(). Lesson: a catch that writes into an element
+  another timer also writes is a silent failure.
+
+AUDIO IN THE RECORDING
+  AviWriter takes an audio stream (auds, PCM 16-bit mono, the rate the phone reports) and
+  writes 01wb chunks interleaved with 00dc. RecMgr drains MicStore every tick, so all the
+  20 ms blocks land in the file even though the video tick is 66 ms. Verified with ffprobe:
+  video mjpeg + audio pcm_s16le 16000 Hz mono, and a remux to mp4 keeps 2.84 s of audio for
+  a 3.008 s recording (the tail block is cut at stop).
+
+OPEN
+  The tabbed layout is in (five tabs, existing card styling kept), but the design's side
+  column (share folder, statistics), the table columns and the new icon are not.
+
+NEXT: THE DESIGN PASS (from ScreenLink-FINAL-design-2400.png, PC screens)
+  Keep every id and every existing behaviour; move markup, do not rewrite the styling.
+  1. Layout: .main becomes  aside.side (right, ~300px) + main.pane. The side column holds,
+     per tab:
+       screen  : status pill (connected + uptime), the code/QR card, share buttons
+       files   : share folder path + "افتح الفولدر" + "غير المشاركة", then a statistics card
+                 (number of files, total size, photos, video)
+       rec     : the last recording thumbnail card (play + open folder), the recordings
+                 folder card, the statistics card (count, total time, longest, average)
+     Cards that already exist just get moved into the column; no new components.
+  2. Files tab becomes a table: columns الملف | النوع | الحجم | وقت الوصول | المجلد, with a
+     header row carrying "N ملف · size" and the refresh button. /files already returns
+     name, size and time; type comes from the extension.
+  3. Recordings tab becomes a table too: الاسم | المدة | الحجم | التاريخ | النوع, with the
+     filter chips (الكل / النهاردة / الأسبوع / الشهر) filtering on "at" client-side, and the
+     search box filtering on the name. The row buttons stay.
+  4. A footer strip: "ScreenLink <version>" and "المنفذ <port>" (port is already in /info).
+  5. Icon: replace icon.ico/icon.png/favicon.png only when the new artwork is in hand - do
+     not invent one from the design screenshot.
+  Check after each step: node --check on the scripts, a headless dump of ?tab=rec and
+  ?tab=files showing the expected rows, and the harness run before the exe build.
+
+=== 2026-12-27 06:15 — settings page final pass ===
+- pc.html: settings tab = 6 cards (المظهر والألوان، الفيديو، التخزين والملفات، كود الاتصال، التشغيل، عن البرنامج).
+  .settingsgrid now align-items:start so cards no longer stretch to the tallest in the row.
+- Version 3.2.0 exe rebuilt clean (1.31 MB). NOT shipped: waiting for Amr's approval of the 5 comparison images.
+- Comparison images: /downloads/CMP-{screen,files,clip,rec,settings}.png (design crop on top, real page below).
+- Design settings controls with NO existing control in the program (reported to main, not invented):
+  الصوت (mic source phone/PC, mic level), الكاميرا (default camera, camera/preview resolution),
+  التشغيل والتحكم (show cursor, auto-request mic, port), الإشعارات card, "دوّر على تحديث".
+- server.ps1 still does NOT contain any 3.2.0 change (camera/mic/recording/clip/files-open/phone status).
+- Not yet tested on real Windows: exe never run; clipboard mirror and Explorer open only exercised against a stub.
+
+=== 2026-12-27 06:19 — layout fix + three controls ===
+- pc.html: .main is a real two-column grid again. The sidebar (.side) is a direct child of .main and sits
+  on the RIGHT at a fixed narrow width; the main content (.colmain) sits on the LEFT and is wider.
+  Cause of the one-column break: an extra </div> in the كود الاتصال card closed .settingsgrid early, so
+  everything after it landed outside the grid. Removed; div balance checked.
+- Settings tab: 6 cards in a 2-column grid + the side column (أوامر سريعة / الحالة) is shown on this tab too,
+  as the design does. .settingsgrid uses align-items:start so cards no longer stretch.
+- New controls (all saved in the state file beside the code):
+  * إظهار المؤشر  -> Srv.CursorOn; CaptureService.DrawPointer paints the arrow into the frame with
+    GetCursorInfo + DrawIconEx (a screen blit never contains the cursor). Off by default. Windows-only path.
+  * الطلب التلقائي للميكروفون -> Srv.MicAuto; reported to the phone as "micAuto" in /status. The phone app
+    still has to open the mic itself.
+  * المنفذ -> Srv.PortPref; /settings accepts port 1024..65535, App.Start begins at PortPref, then falls
+    forward to the first free port as before. Applies on the next start.
+- /settings JSON now also carries cursor, micauto, port, portpref, portSaved. /status adds micAuto, cursor.
+  This is protocol addition #9, sent to main in its own message.
+- Harness (all cases) passes; /settings round-trip verified: cursor=true micauto=true portpref=9123 portSaved=true.
+- Still NOT shipped: waiting for Amr's approval of FINAL-{screen,files,clip,rec,settings}.png.
+- Still untested on real Windows: the whole exe, the cursor overlay, clipboard mirror, Explorer open.
+
+=== 2026-12-27 06:49 — design pass, all five tabs ===
+- Sidebar is a real second column on the LEFT (design): .main = [main 2.35fr][side 296px..1fr], colmain first.
+- Screen tab: no header bar; the three chips are one rounded pill floating on the stage. Empty state =
+  على الشبكة + التنبيهات only; the four cards (الحالة، كود الاتصال، أزرار سريعة، ميكروفون التليفون) show
+  only when a phone is connected (#sidelive). Phone camera card removed; the camera preview now lives
+  behind the «الكاميرا» quick button (#campanel).
+- Files: type column = icon + tag (MP4/PDF/Word/Excel/نص), place column = full share path, statistics =
+  count/size/images/video, drop zone, toolbar (افتح الفولدر + refresh), per-row open button, footer.
+- Clipboard: header + مزامنة badge + امسح الكل, last-copied card with انسخ/ابعت للتليفون/امسح, list,
+  type-to-phone box; sidebar = المزامنة (both directions + last sync + count) and the empty card.
+- Recordings: chips الكل/النهاردة/الأسبوع ده + sort button, columns name/duration/size/when/days/actions,
+  round play button per row, footer with count + total, last-recording card with «جديد» badge and duration.
+- Settings: header + استعادة الافتراضي; cards placed explicitly (right column: مكان الحفظ، الصوت، التشغيل
+  والاتصال; left column: الجودة، الكاميرا، اللغة والألوان); sidebar = شكل الأيقونة، كود الاتصال، عن البرنامج.
+- 8 accent colours (amber/blue/green/violet/pink/cyan/red/slate); server accepts all eight.
+- Server: Srv.CamOn + /settings "camon"; /cam/frame|stream|mjpg return 409 camera_off when off.
+  QFps is now settable through /settings too. This is protocol addition #10 (sent to main alone).
+- exe 3.2.0 rebuilt (1,347,584 bytes, sha256 018c6a69...); harness suite passes; cam gate verified.
+- server.ps1 still has none of the 3.2.0 work.

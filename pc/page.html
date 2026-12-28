@@ -1,0 +1,873 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#06060a">
+<title>ScreenLink</title>
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; height: 100%; background: #06060a; overflow: hidden; color: #fff;
+    font-family: -apple-system, "Segoe UI", Tahoma, Arial, sans-serif; }
+  .glow { position: fixed; inset: -20%; z-index: 0; pointer-events: none;
+    background:
+      radial-gradient(38% 30% at 18% 12%, rgba(99,102,241,.42), transparent 70%),
+      radial-gradient(34% 28% at 84% 20%, rgba(168,85,247,.34), transparent 70%),
+      radial-gradient(40% 32% at 70% 88%, rgba(6,182,212,.26), transparent 72%),
+      radial-gradient(30% 24% at 20% 82%, rgba(236,72,153,.20), transparent 72%);
+    filter: blur(10px); }
+
+  /* ---------- screen view ---------- */
+  #screenView { position: fixed; inset: 0; z-index: 1; display: block; }
+  #stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    touch-action: none; overflow: hidden; }
+  #shot { display: block; max-width: 100%; max-height: 100%; transform-origin: center center;
+    will-change: transform; user-select: none; -webkit-user-drag: none; }
+  #stage.cover #shot { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; }
+  #vid { display: none; max-width: 100%; max-height: 100%; transform-origin: center center;
+    will-change: transform; background: #000; }
+  #stage.cover #vid { width: 100%; height: 100%; max-width: none; max-height: none; object-fit: cover; }
+  #hint { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(84px + env(safe-area-inset-bottom));
+    z-index: 6; padding: 8px 14px; border-radius: 999px; font-size: 12px; color: #dfe3f0;
+    background: rgba(14,14,20,.66); border: 1px solid rgba(255,255,255,.14); transition: opacity .4s; white-space: nowrap; }
+  #hint.gone { opacity: 0; }
+  #toast { position: fixed; left: 50%; top: 42%; transform: translate(-50%,-50%) scale(.96); z-index: 9;
+    padding: 14px 22px; border-radius: 18px; font-size: 15px; font-weight: 600; color: #fff; opacity: 0;
+    background: rgba(16,16,24,.86); border: 1px solid rgba(255,255,255,.18); pointer-events: none;
+    transition: opacity .18s, transform .18s; }
+  #toast.show { opacity: 1; transform: translate(-50%,-50%) scale(1); }
+  html.viewonly #tools, html.viewonly #dock, html.viewonly #statusPill,
+  html.viewonly #hint, html.viewonly #toast, html.viewonly #filesView,
+  body.viewonly #tools, body.viewonly #dock, body.viewonly #statusPill,
+  body.viewonly #hint, body.viewonly #toast, body.viewonly #filesView { display: none !important; }
+  html.viewonly #stage, body.viewonly #stage { position: fixed !important; inset: 0 !important; }
+  html.viewonly body { margin: 0; overflow: hidden; background: #000; }
+  body.viewonly #stage { position: fixed; inset: 0; }
+  body.viewonly { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+  #tools { position: fixed; top: calc(10px + env(safe-area-inset-top)); left: 10px; z-index: 6;
+    display: flex; flex-direction: column; gap: 8px; transition: opacity .3s; }
+  #tools.dim { opacity: .22; }
+  .ic { width: 46px; height: 46px; border-radius: 16px; border: 1px solid rgba(255,255,255,.16);
+    background: rgba(14,14,20,.62); color: #e8eaf2; display: flex; align-items: center;
+    justify-content: center; padding: 0; }
+  .ic.on { background: rgba(99,102,241,.85); border-color: rgba(255,255,255,.3); }
+  .ic svg { width: 21px; height: 21px; display: block; }
+  .bars { display: flex; align-items: flex-end; gap: 3px; height: 20px; }
+  .bars i { display: block; width: 4px; border-radius: 2px; background: rgba(255,255,255,.28); }
+  .bars i:nth-child(1) { height: 7px; } .bars i:nth-child(2) { height: 13px; } .bars i:nth-child(3) { height: 20px; }
+  .bars.l1 i:nth-child(1), .bars.l2 i:nth-child(-n+2), .bars.l3 i { background: #a5b4fc; }
+
+  #statusPill { position: fixed; top: calc(10px + env(safe-area-inset-top)); right: 10px; z-index: 6;
+    padding: 7px 11px; border-radius: 999px; font-size: 11px; color: #cfd4e4; direction: ltr;
+    background: rgba(14,14,20,.6); border: 1px solid rgba(255,255,255,.12); transition: opacity .3s; }
+  #statusPill.dim { opacity: 0; }
+
+  /* ---------- dock ---------- */
+  #dock { position: fixed; z-index: 8; bottom: calc(16px + env(safe-area-inset-bottom)); left: 50%;
+    transform: translateX(-50%); display: flex; gap: 6px; padding: 7px; border-radius: 26px;
+    background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.16);
+    -webkit-backdrop-filter: blur(22px) saturate(170%); backdrop-filter: blur(22px) saturate(170%);
+    box-shadow: 0 18px 40px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,255,255,.22); }
+  .dockbtn { width: 62px; height: 50px; border-radius: 19px; border: 0; background: transparent;
+    color: #b9bfd2; display: flex; align-items: center; justify-content: center; padding: 0; position: relative; }
+  .dockbtn svg { width: 23px; height: 23px; }
+  .dockbtn.on { color: #fff; background: linear-gradient(140deg, #6366f1, #a855f7 60%, #ec4899);
+    box-shadow: 0 8px 22px rgba(139,92,246,.5), inset 0 1px 0 rgba(255,255,255,.35); }
+
+  /* ---------- files ---------- */
+  #filesView { position: fixed; inset: 0; z-index: 1; display: none; overflow-y: auto;
+    padding: calc(14px + env(safe-area-inset-top)) 14px calc(104px + env(safe-area-inset-bottom)); }
+  .card { position: relative; border-radius: 24px; padding: 16px; margin-bottom: 14px;
+    background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14);
+    -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%);
+    box-shadow: 0 16px 36px rgba(0,0,0,.38), inset 0 1px 0 rgba(255,255,255,.18); }
+  .card h3 { font-size: 15px; margin: 0 0 6px; font-weight: 700; }
+  .note { font-size: 12px; color: #a9b0c4; line-height: 1.65; margin: 0 0 10px; }
+  .path { direction: ltr; text-align: left; background: rgba(0,0,0,.35); border: 1px solid rgba(255,255,255,.1);
+    border-radius: 12px; padding: 9px 11px; font-family: ui-monospace, Menlo, monospace; font-size: 11px;
+    color: #a5b4fc; word-break: break-all; }
+  .primary { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
+    margin-top: 12px; padding: 14px; border-radius: 18px; border: 1px solid rgba(255,255,255,.22);
+    background: linear-gradient(135deg, #6366f1, #a855f7); color: #fff; font: inherit; font-size: 15px; font-weight: 700;
+    box-shadow: 0 12px 26px rgba(139,92,246,.42), inset 0 1px 0 rgba(255,255,255,.3); }
+  .primary svg { width: 18px; height: 18px; }
+  .ghost { font: inherit; font-size: 12px; padding: 7px 12px; border-radius: 12px; color: #dfe3f0;
+    border: 1px solid rgba(255,255,255,.16); background: rgba(255,255,255,.06); }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  .item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px;
+    background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.1); margin-top: 8px; }
+  .item .nm { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .item .sz { font-size: 11px; color: #98a0b6; direction: ltr; text-align: right; margin-top: 2px; }
+  .item a.dl { font-size: 12px; color: #fff; text-decoration: none; padding: 8px 12px; border-radius: 12px;
+    background: linear-gradient(135deg, rgba(16,185,129,.9), rgba(5,150,105,.9));
+    border: 1px solid rgba(255,255,255,.2); box-shadow: inset 0 1px 0 rgba(255,255,255,.25); }
+  .empty { font-size: 13px; color: #8b93a9; padding: 12px 2px; }
+  .ok { border-color: rgba(16,185,129,.5) !important; }
+  .bad { border-color: rgba(239,68,68,.6) !important; }
+
+  /* ---------- pairing (on the PC) ---------- */
+  #pair { position: fixed; inset: 0; z-index: 9; display: none; align-items: center; justify-content: center;
+    padding: 24px; }
+  #pair .card { max-width: 380px; text-align: center; padding: 26px; }
+  #pair img { width: 210px; height: 210px; background: #fff; border-radius: 18px; padding: 9px; margin: 6px auto 14px; display: block; }
+  #pair .url { font-size: 20px; font-weight: 800; color: #a5b4fc; direction: ltr; }
+  #pair .hint { font-size: 13px; color: #a9b0c4; line-height: 1.7; margin-top: 10px; }
+  #err { position: fixed; top: 46%; left: 20px; right: 20px; text-align: center; font-size: 14px; color: #fca5a5;
+    display: none; z-index: 7; }
+  #locked { position: fixed; top: 44%; left: 20px; right: 20px; text-align: center; font-size: 14px; color: #fcd34d;
+    display: none; z-index: 8; }
+  #locked b { display: block; font-size: 18px; margin-bottom: 8px; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="glow"></div>
+
+<div id="screenView">
+  <div id="stage"><img id="shot" alt=""><video id="vid" playsinline autoplay muted></video></div>
+  <div id="tools">
+    <button class="ic" id="qbtn" title="الجودة"><span class="bars l2" id="qbars"><i></i><i></i><i></i></span></button>
+    <button class="ic" id="monbtn" style="display:none" title="الشاشة">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="13" height="10" rx="2"/><rect x="15.5" y="9" width="6.5" height="10" rx="1.6"/></svg>
+    </button>
+    <button class="ic" id="pausebtn" title="إيقاف">
+      <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.4"/><rect x="14" y="5" width="4" height="14" rx="1.4"/></svg>
+    </button>
+    <button class="ic" id="audiobtn" title="الصوت">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4z"/><path id="wave" d="M17 8.5a5 5 0 010 7" opacity=".25"/></svg>
+    </button>
+    <button class="ic" id="fillbtn" title="ملء الشاشة">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V5a1 1 0 011-1h4M20 9V5a1 1 0 00-1-1h-4M4 15v4a1 1 0 001 1h4M20 15v4a1 1 0 01-1 1h-4"/></svg>
+    </button>
+    <button class="ic" id="fitbtn" title="تكبير">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.6-3.6M11 8v6M8 11h6"/></svg>
+    </button>
+  </div>
+  <div id="statusPill"><span id="stat">...</span></div>
+  <div id="hint">لف التليفون بالعرض عشان تشوف الشاشة أكبر</div>
+  <div id="toast"></div>
+  <div id="err">الاتصال بالكمبيوتر انقطع. تأكد إن البرنامج لسه شغال على الكمبيوتر وإنكم على نفس الواي فاي.</div>
+  <div id="locked"><b>الكمبيوتر مقفول</b>افتحه من الكمبيوتر بالباسورد عشان الصورة ترجع.</div>
+</div>
+
+<div id="pair">
+  <div class="card">
+    <h3 style="font-size:18px">امسح الكود بكاميرا تليفونك</h3>
+    <img id="qr" alt="QR">
+    <div class="url" id="pairurl">-</div>
+    <div class="hint">أو اكتب العنوان ده في متصفح تليفونك، وانت على نفس الواي فاي.</div>
+  </div>
+</div>
+
+<div id="filesView">
+  <div class="card">
+    <h3>ابعت من التليفون للكمبيوتر</h3>
+    <p class="note">صور أو فيديوهات أو أي ملف. بيتحفظ على الكمبيوتر في الفولدر ده:</p>
+    <div class="path" id="dirpath">...</div>
+    <button class="primary" id="pickbtn">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 002 2h12a2 2 0 002-2v-3"/></svg>
+      اختار ملفات تتبعت
+    </button>
+    <input type="file" id="fileinput" multiple style="display:none">
+    <div id="uploads"></div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <h3 style="margin:0">الملفات اللي على الكمبيوتر</h3>
+      <button class="ghost" id="refreshbtn">تحديث</button>
+    </div>
+    <p class="note" style="margin-top:8px">أي ملف تحطه في الفولدر اللي فوق هيظهر هنا، وتقدر تنزّله على تليفونك.</p>
+    <div id="filelist"><div class="empty">...</div></div>
+  </div>
+</div>
+
+<nav id="dock">
+  <button class="dockbtn on" id="tabScreen" title="الشاشة">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="4" width="19" height="13" rx="2.5"/><path d="M9 21h6M12 17v4"/></svg>
+  </button>
+  <button class="dockbtn" id="tabFiles" title="الملفات">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 015.5 5h3.2c.6 0 1.2.25 1.6.7l1 1.2h7.2A2.5 2.5 0 0121 9.4v7.1A2.5 2.5 0 0118.5 19h-13A2.5 2.5 0 013 16.5z"/></svg>
+  </button>
+</nav>
+
+
+<script>
+(function () {
+  var img = document.getElementById('shot');
+  var stat = document.getElementById('stat');
+  var errEl = document.getElementById('err');
+  var lockEl = document.getElementById('locked');
+  var toolsEl = document.getElementById('tools');
+  var statusPill = document.getElementById('statusPill');
+  var screenView = document.getElementById('screenView');
+  var filesView = document.getElementById('filesView');
+  var isLocal = /^(localhost|127\.|\[::1\])/.test(location.hostname);
+  var tab = 'screen';
+
+  var qualities = [
+    { name: 'منخفضة', w: 640, q: 45, lvl: 1 },
+    { name: 'متوسطة', w: 960, q: 50, lvl: 2 },
+    { name: 'عالية', w: 1280, q: 60, lvl: 3 }
+  ];
+  var qi = 1, paused = false, running = true, lastObjUrl = null;
+  var frames = 0, tStart = performance.now(), failCount = 0;
+
+  if (isLocal) {
+    document.getElementById('pair').style.display = 'flex';
+    screenView.style.display = 'none';
+    document.getElementById('dock').style.display = 'none';
+    fetch('info').then(function (r) { return r.json(); }).then(function (d) {
+      var u = d.url || ('http://' + location.hostname + ':' + d.port);
+      document.getElementById('pairurl').textContent = u;
+      var q = document.getElementById('qr');
+      q.src = 'https://api.qrserver.com/v1/create-qr-code/?size=210x210&margin=0&data=' + encodeURIComponent(u);
+      q.onerror = function () { q.style.display = 'none'; };
+    }).catch(function () {});
+  }
+
+  function setTab(t) {
+    tab = t;
+    document.getElementById('tabScreen').classList.toggle('on', t === 'screen');
+    document.getElementById('tabFiles').classList.toggle('on', t === 'files');
+    filesView.style.display = t === 'files' ? 'block' : 'none';
+    screenView.style.display = (t === 'screen') ? 'block' : 'none';
+    if (t === 'files') {
+      if (useStream) { img.onerror = null; img.removeAttribute('src'); }
+      loadFiles();
+    } else {
+      tStart = performance.now(); frames = 0;
+      if (useStream && !paused && !wasLocked) { startStream(); }
+    }
+  }
+  document.getElementById('tabScreen').addEventListener('click', function () { setTab('screen'); });
+  document.getElementById('tabFiles').addEventListener('click', function () { setTab('files'); });
+
+  var cap = { capfps: 0, capw: 0, caph: 0, ms: 0 };
+  function showStats() {
+    if (wasLocked) { stat.textContent = 'locked'; return; }
+    var secs = (performance.now() - tStart) / 1000;
+    var fps = secs > 0 ? (frames / secs) : 0;
+    var size = img.naturalWidth ? (img.naturalWidth + 'x' + img.naturalHeight) : '-';
+    var t;
+    if (useWebrtc) {
+      var vs = (performance.now() - vt0) / 1000;
+      var vf = vs > 0 ? (vframes / vs) : 0;
+      t = 'webrtc ' + (vid.videoWidth || 0) + 'x' + (vid.videoHeight || 0) + '  ' + vf.toFixed(1) + ' fps' + (vid.muted ? T('  (صوت مقفول)', '  (sound off)') : '');
+    } else if (useStream) {
+      t = 'stream ' + size + '  ' + (cap.capfps || 0) + ' fps  ' + (cap.ms || 0) + ' ms/frame';
+    } else {
+      t = fps.toFixed(1) + ' fps  ' + size;
+      if (cap.capw) { t += '  cap ' + cap.capw + 'x' + cap.caph; }
+    }
+    if (audioOn) { t += '  a' + Math.round((audioStats.fill || 0) * 1000) + '/' + Math.round((audioStats.target || 0) * 1000) + 'ms'; }
+    stat.textContent = t;
+  }
+  var wasLocked = false;
+  function applyLock(lk) {
+    if (lk && !wasLocked) {
+      wasLocked = true;
+      lockEl.style.display = 'block';
+      errEl.style.display = 'none';
+      statusPill.classList.add('dim');
+      if (useStream) { img.onerror = null; img.removeAttribute('src'); }
+      if (offerPoll) { clearInterval(offerPoll); offerPoll = null; }
+      if (rtcPc) { try { rtcPc.close(); } catch (e) {} rtcPc = null; }
+      useWebrtc = false;
+      vid.style.display = 'none';
+      vid.srcObject = null;
+      stat.textContent = 'locked';
+    } else if (!lk && wasLocked) {
+      wasLocked = false;
+      lockEl.style.display = 'none';
+      statusPill.classList.remove('dim');
+      tStart = performance.now(); frames = 0; failCount = 0;
+      if (!isLocal && tab === 'screen') { startStream(); }
+    }
+  }
+  function pollInfo() {
+    fetch('info', { cache: 'no-store' }).then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d && d.cap) { cap = d.cap; showStats(); }
+        if (d && typeof d.lock !== 'undefined') { applyLock(!!d.lock); }
+      })
+      .catch(function () {});
+  }
+  setInterval(pollInfo, 2000);
+  setTimeout(pollInfo, 800);
+
+  var vid = document.getElementById('vid');
+  var useStream = !isLocal;
+  var useWebrtc = false, rtcPc = null, rtcCandSeen = 0, offerPoll = null, vframes = 0, vt0 = performance.now();
+  function postSig(url, obj) {
+    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(obj) })
+      .then(function (r) { return r.json(); });
+  }
+
+  function stopStreamImg() {
+    if (useStream) { useStream = false; img.onerror = null; img.removeAttribute('src'); img.style.display = 'none'; }
+  }
+
+  function showVideo() {
+    useWebrtc = true;
+    stopStreamImg();
+    vid.style.display = 'block';
+    vt0 = performance.now(); vframes = 0;
+    countVideoFrames();
+    showStats();
+  }
+
+  function waitForFrames() {
+    var t0 = performance.now();
+    var iv = setInterval(function () {
+      if (useWebrtc) { clearInterval(iv); return; }
+      if (vid.videoWidth > 0 && vid.videoHeight > 0) { clearInterval(iv); showVideo(); return; }
+      if (performance.now() - t0 > 6000) {
+        clearInterval(iv);
+        try { if (rtcPc) { rtcPc.close(); rtcPc = null; } } catch (e) {}
+        vid.style.display = 'none';
+        vid.srcObject = null;
+        if (!useStream && !isLocal) { useStream = true; startStream(); }
+        if (!rtcPc && offerPoll === null) { pollOffer(); }
+      }
+    }, 300);
+  }
+
+  function countVideoFrames() {
+    if (!vid.requestVideoFrameCallback) { return; }
+    var cb = function () { vframes++; vid.requestVideoFrameCallback(cb); };
+    vid.requestVideoFrameCallback(cb);
+  }
+
+  function startRtcCands() {
+    setInterval(function () {
+      if (!rtcPc) return;
+      fetch('signal/cand?role=pc&since=' + rtcCandSeen, { cache: 'no-store' })
+        .then(function (r) { return r.json(); }).then(function (d) {
+          rtcCandSeen = d.next || rtcCandSeen;
+          (d.cands || []).forEach(function (c) {
+            try { if (c && c.candidate) { rtcPc.addIceCandidate(c).catch(function () {}); } } catch (e) {}
+          });
+        }).catch(function () {});
+    }, 600);
+  }
+
+  function answerOffer(offer) {
+    rtcPc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+    rtcPc.ontrack = function (e) {
+      vid.srcObject = e.streams[0];
+      vid.muted = true;
+      var p = vid.play();
+      if (p && p.catch) { p.catch(function () {}); }
+      waitForFrames();
+    };
+    rtcPc.onicecandidate = function (e) {
+      if (e.candidate) { postSig('signal/cand?role=phone', { candidate: e.candidate.toJSON ? e.candidate.toJSON() : e.candidate }); }
+    };
+    rtcPc.onconnectionstatechange = function () {
+      var st = rtcPc.connectionState;
+      if (st === 'failed' || st === 'closed' || st === 'disconnected') {
+        useWebrtc = false;
+        vid.style.display = 'none';
+        vid.srcObject = null;
+        try { rtcPc.close(); } catch (e) {}
+        rtcPc = null;
+        if (!isLocal) { useStream = true; startStream(); }
+      }
+    };
+    rtcPc.setRemoteDescription(offer)
+      .then(function () { return rtcPc.createAnswer(); })
+      .then(function (a) { return rtcPc.setLocalDescription(a); })
+      .then(function () { return postSig('signal/answer', { type: 'answer', sdp: rtcPc.localDescription.sdp }); })
+      .then(function () { startRtcCands(); })
+      .catch(function () { try { rtcPc.close(); } catch (e) {} rtcPc = null; });
+  }
+
+  function pollOffer() {
+    offerPoll = setInterval(function () {
+      if (rtcPc) { return; }
+      fetch('signal/offer', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+        if (d && d.offer) { clearInterval(offerPoll); offerPoll = null; answerOffer(d.offer); }
+      }).catch(function () {});
+    }, 1200);
+  }
+
+  function toast(msg) {
+    var t = document.getElementById('toast');
+    if (!t) { return; }
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t.__h);
+    t.__h = setTimeout(function () { t.classList.remove('show'); }, 1800);
+  }
+
+  function loadMonitors() {
+    fetch('monitors', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (list) {
+      monitors = list || [];
+      var btn = document.getElementById('monbtn');
+      if (!btn) { return; }
+      if (monitors.length < 2) {
+        btn.style.display = 'none';
+        if (monSel !== 0) { monSel = 0; fetch('setmon?i=0', { cache: 'no-store' }); }
+      } else {
+        btn.style.display = 'flex';
+        if (monSel > monitors.length) { monSel = 0; }
+      }
+    }).catch(function () {});
+  }
+
+  function startStream() {
+    var cfg = qualities[qi];
+    img.onerror = function () {
+      if (useStream) { useStream = false; img.onerror = null; startPolling(); }
+    };
+    img.src = 'stream.mjpg?w=' + cfg.w + '&q=' + cfg.q + '&t=' + Date.now();
+    showStats();
+  }
+
+  function startPolling() {
+    tStart = performance.now();
+    frames = 0;
+    next();
+  }
+
+  function next() {
+    if (!running) return;
+    if (wasLocked) { setTimeout(next, 400); return; }
+    if (paused || tab !== 'screen' || isLocal || useStream || useWebrtc) { setTimeout(next, 400); return; }
+    var cfg = qualities[qi];
+    fetch('shot.jpg?w=' + cfg.w + '&q=' + cfg.q + '&t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.blob(); })
+      .then(function (b) {
+        var u = URL.createObjectURL(b);
+        img.src = u;
+        if (lastObjUrl) { var old = lastObjUrl; setTimeout(function () { URL.revokeObjectURL(old); }, 1500); }
+        lastObjUrl = u;
+        frames++; failCount = 0;
+        errEl.style.display = 'none';
+        showStats();
+        setTimeout(next, 0);
+      })
+      .catch(function () {
+        failCount++;
+        if (failCount > 3) errEl.style.display = 'block';
+        setTimeout(next, 800);
+      });
+  }
+
+  document.getElementById('qbtn').addEventListener('click', function () {
+    qi = (qi + 1) % qualities.length;
+    var b = document.getElementById('qbars');
+    b.className = 'bars l' + qualities[qi].lvl;
+    if (useStream) { startStream(); } else { showStats(); }
+  });
+  document.getElementById('pausebtn').addEventListener('click', function () {
+    paused = !paused;
+    this.classList.toggle('on', paused);
+    this.innerHTML = paused
+      ? '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5.5v13l11-6.5z"/></svg>'
+      : '<svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1.4"/><rect x="14" y="5" width="4" height="14" rx="1.4"/></svg>';
+    if (useStream) {
+      if (paused) { img.onerror = null; img.removeAttribute('src'); }
+      else { startStream(); }
+    }
+  });
+
+  var scale = 1, tx = 0, ty = 0, startDist = 0, startScale = 1;
+  var lastX = 0, lastY = 0, dragging = false, pts = {}, zoomed = false;
+  var stage = document.getElementById('stage');
+
+  function activeEl() { return useWebrtc ? vid : img; }
+  function apply() { activeEl().style.transform = 'translate(' + tx + 'px,' + ty + 'px) scale(' + scale + ')'; }
+  var monitors = [], monSel = 0;
+  var actx = null, audioOn = false, audioAbort = null, audioNode = null, audioWorker = null;
+  var aRing = null, aCap = 0, aHead = 0, aTail = 0, aCount = 0, aCh = 2;
+  var aTarget = 0, aMin = 0, aMax = 0, aPlaying = false;
+  var audioStats = { fill: 0, target: 0, underruns: 0, dropped: 0, worker: false };
+
+  function audioInitRing(rate, ch) {
+    aCh = ch;
+    aCap = Math.floor(rate * 6);
+    aRing = new Float32Array(aCap * ch);
+    aHead = 0; aTail = 0; aCount = 0;
+    aMin = Math.floor(rate * 0.10);
+    aTarget = Math.floor(rate * 0.14);
+    aMax = Math.floor(rate * 0.40);
+    aPlaying = false;
+    audioStats.underruns = 0;
+    audioStats.dropped = 0;
+  }
+
+  function audioPush(f32) {
+    if (!aRing) { return; }
+    var n = Math.floor(f32.length / aCh);
+    for (var f = 0; f < n; f++) {
+      var base = aHead * aCh;
+      for (var c = 0; c < aCh; c++) { aRing[base + c] = f32[f * aCh + c]; }
+      aHead = (aHead + 1) % aCap;
+      if (aCount < aCap) { aCount++; } else { aTail = (aTail + 1) % aCap; }
+    }
+    var rate = actx ? actx.sampleRate : 48000;
+    var ceiling = aTarget + Math.floor(rate * 1.0);
+    if (aCount > ceiling) {
+      var drop = aCount - aTarget;
+      aTail = (aTail + drop) % aCap;
+      aCount -= drop;
+      audioStats.dropped += drop;
+    }
+  }
+
+  function stopAudio() {
+    audioOn = false;
+    try { if (audioAbort) { audioAbort.abort(); } } catch (e) {}
+    audioAbort = null;
+    if (audioNode) { try { audioNode.disconnect(); } catch (e) {} audioNode = null; }
+    if (audioWorker) { try { audioWorker.terminate(); } catch (e) {} audioWorker = null; }
+    if (actx) { try { actx.close(); } catch (e) {} actx = null; }
+    aRing = null; aCount = 0; aHead = 0; aTail = 0; aPlaying = false;
+    var b = document.getElementById('audiobtn');
+    if (b) { b.classList.remove('on'); }
+    var w = document.getElementById('wave');
+    if (w) { w.setAttribute('opacity', '.25'); }
+  }
+
+  function startAudio() {
+    audioOn = true;
+    var btn = document.getElementById('audiobtn');
+    btn.classList.add('on');
+    var w = document.getElementById('wave');
+    if (w) { w.setAttribute('opacity', '1'); }
+
+    fetch('audio/info', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (info) {
+      var rate = info.rate || 48000, ch = info.ch || 2;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      actx = new AC({ sampleRate: rate });
+      if (actx.state === 'suspended') { actx.resume(); }
+      audioInitRing(actx.sampleRate, ch);
+
+      try {
+        var code = 'onmessage=function(e){var i16=new Int16Array(e.data);var f=new Float32Array(i16.length);for(var i=0;i<i16.length;i++){f[i]=i16[i]/32768;}postMessage(f.buffer,[f.buffer]);};';
+        var url = URL.createObjectURL(new Blob([code], { type: 'application/javascript' }));
+        audioWorker = new Worker(url);
+        audioStats.worker = true;
+        audioWorker.onmessage = function (e) { audioPush(new Float32Array(e.data)); };
+      } catch (err) { audioWorker = null; audioStats.worker = false; }
+
+      var sp = actx.createScriptProcessor(4096, 0, ch);
+      audioNode = sp;
+      sp.onaudioprocess = function (e) {
+        var out = e.outputBuffer;
+        var nch = out.numberOfChannels;
+        var frames = out.length;
+        var chans = [];
+        for (var c = 0; c < nch; c++) { chans.push(out.getChannelData(c)); }
+        if (!aPlaying) {
+          if (aCount >= aTarget) { aPlaying = true; }
+          else {
+            for (var z = 0; z < nch; z++) { chans[z].fill(0); }
+            return;
+          }
+        }
+        var hadU = false;
+        for (var i = 0; i < frames; i++) {
+          if (aCount > 0) {
+            var base = aTail * aCh;
+            for (var c2 = 0; c2 < nch; c2++) { chans[c2][i] = aRing[base + c2] || 0; }
+            aTail = (aTail + 1) % aCap;
+            aCount--;
+          } else {
+            for (var c3 = 0; c3 < nch; c3++) { chans[c3][i] = 0; }
+            hadU = true;
+          }
+        }
+        var rate2 = actx.sampleRate;
+        if (hadU) {
+          audioStats.underruns++;
+          aPlaying = false;
+          audioStats.good = 0;
+          aTarget = Math.min(aMax, aTarget + Math.floor(rate2 * 0.03));
+        } else if (aCount > aTarget * 1.6) {
+          audioStats.good = (audioStats.good || 0) + 1;
+          if (audioStats.good > 12) {
+            audioStats.good = 0;
+            aTarget = Math.max(aMin, aTarget - Math.floor(rate2 * 0.01));
+          }
+        } else {
+          audioStats.good = 0;
+        }
+        audioStats.fill = aCount / rate2;
+        audioStats.target = aTarget / rate2;
+      };
+      sp.connect(actx.destination);
+
+      audioAbort = new AbortController();
+      return fetch('audio.pcm', { signal: audioAbort.signal, cache: 'no-store' });
+    }).then(function (resp) {
+      var reader = resp.body.getReader();
+      var carry = new Uint8Array(0);
+      function pump() {
+        reader.read().then(function (r) {
+          if (r.done || !audioOn) { return; }
+          var bytes = r.value;
+          var merged;
+          if (carry.length) {
+            merged = new Uint8Array(carry.length + bytes.length);
+            merged.set(carry);
+            merged.set(bytes, carry.length);
+          } else { merged = bytes; }
+          var n2 = Math.floor(merged.length / 2);
+          if (merged.byteOffset % 2 !== 0) { merged = merged.slice(); }
+          var copy = new Uint8Array(n2 * 2);
+          copy.set(merged.subarray(0, n2 * 2));
+          carry = merged.subarray(n2 * 2);
+          if (audioWorker) {
+            audioWorker.postMessage(copy.buffer, [copy.buffer]);
+          } else {
+            var i16 = new Int16Array(copy.buffer);
+            var f32 = new Float32Array(i16.length);
+            for (var i = 0; i < i16.length; i++) { f32[i] = i16[i] / 32768; }
+            audioPush(f32);
+          }
+          pump();
+        }).catch(function () {});
+      }
+      pump();
+    }).catch(function () { stopAudio(); });
+  }
+
+  document.getElementById('monbtn').addEventListener('click', function () {
+    var count = monitors.length;
+    if (count < 2) { return; }
+    monSel = (monSel + 1) % (count + 1);
+    toast(monSel === 0 ? T('الشاشتين مع بعض', 'Both screens') : (T('شاشة ', 'Screen ') + monSel));
+    fetch('setmon?i=' + monSel, { cache: 'no-store' }).then(function () {
+      if (useStream) { startStream(); }
+      loadMonitors();
+    }).catch(function () {});
+  });
+
+  document.getElementById('audiobtn').addEventListener('click', function () {
+    if (audioOn) { stopAudio(); } else { startAudio(); }
+    showStats();
+  });
+  document.getElementById('fillbtn').addEventListener('click', function () {
+    var on = stage.classList.toggle('cover');
+    this.classList.toggle('on', on);
+    tx = 0; ty = 0; scale = 1; apply();
+  });
+  document.getElementById('fitbtn').addEventListener('click', function () {
+    zoomed = !zoomed;
+    scale = zoomed ? 2 : 1; tx = 0; ty = 0;
+    apply();
+    this.classList.toggle('on', zoomed);
+  });
+  function dist() {
+    var k = Object.keys(pts);
+    if (k.length < 2) return 0;
+    var a = pts[k[0]], b = pts[k[1]];
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
+  stage.addEventListener('pointerdown', function (e) {
+    pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+    if (Object.keys(pts).length === 2) { startDist = dist(); startScale = scale; }
+    dragging = true; lastX = e.clientX; lastY = e.clientY;
+  });
+  stage.addEventListener('pointermove', function (e) {
+    if (!pts[e.pointerId]) return;
+    pts[e.pointerId] = { x: e.clientX, y: e.clientY };
+    if (Object.keys(pts).length >= 2) {
+      var d = dist();
+      if (startDist > 0) { scale = Math.min(6, Math.max(1, startScale * (d / startDist))); }
+      if (scale === 1) { tx = 0; ty = 0; }
+      apply();
+    } else if (dragging && scale > 1) {
+      tx += e.clientX - lastX; ty += e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      apply();
+    }
+  });
+  function up(e) {
+    delete pts[e.pointerId];
+    if (Object.keys(pts).length < 2) startDist = 0;
+    if (Object.keys(pts).length === 0) dragging = false;
+  }
+  stage.addEventListener('pointerup', up);
+  stage.addEventListener('pointercancel', up);
+  stage.addEventListener('pointerleave', up);
+
+  var dimTimer = null;
+  function undim() {
+    toolsEl.classList.remove('dim');
+    statusPill.classList.remove('dim');
+    if (dimTimer) clearTimeout(dimTimer);
+    dimTimer = setTimeout(function () { toolsEl.classList.add('dim'); statusPill.classList.add('dim'); }, 4000);
+  }
+  document.addEventListener('pointerdown', undim);
+  undim();
+
+  var hintEl = document.getElementById('hint');
+  function checkHint() {
+    if (window.innerWidth > window.innerHeight) { hintEl.classList.add('gone'); }
+  }
+  checkHint();
+  setTimeout(function () { hintEl.classList.add('gone'); }, 7000);
+  window.addEventListener('resize', checkHint);
+
+  function human(n) {
+    if (n < 1024) return n + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(0) + ' KB';
+    if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+    return (n / 1073741824).toFixed(2) + ' GB';
+  }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function loadFiles() {
+    var list = document.getElementById('filelist');
+    fetch('files', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+      document.getElementById('dirpath').textContent = d.dir || '';
+      if (!d.files || !d.files.length) {
+        list.innerHTML = '<div class="empty">' + T('مفيش ملفات لسه. حط ملف في الفولدر اللي فوق وهو هيظهر هنا.', 'No files yet. Put a file in the folder above and it shows here.') + '</div>';
+        return;
+      }
+      var html = '';
+      for (var i = 0; i < d.files.length; i++) {
+        var f = d.files[i];
+        html += '<div class="item"><div style="flex:1;min-width:0">' +
+          '<div class="nm">' + escapeHtml(f.name) + '</div>' +
+          '<div class="sz">' + human(f.size) + ' &middot; ' + escapeHtml(f.time) + '</div></div>' +
+          '<a class="dl" href="get?name=' + encodeURIComponent(f.name) + '" download>تنزيل</a></div>';
+      }
+      list.innerHTML = html;
+    }).catch(function () {
+      list.innerHTML = '<div class="empty">' + T('مش قادر أجيب قائمة الملفات.', 'Could not read the file list.') + '</div>';
+    });
+  }
+
+  document.getElementById('refreshbtn').addEventListener('click', loadFiles);
+  document.getElementById('pickbtn').addEventListener('click', function () {
+    document.getElementById('fileinput').click();
+  });
+
+  var queue = [], busy = false;
+
+  function addRow(name) {
+    var el = document.createElement('div');
+    el.className = 'item';
+    el.innerHTML = '<div style="flex:1;min-width:0"><div class="nm">' + escapeHtml(name) +
+      '</div><div class="sz pct">' + T('في الانتظار', 'Waiting') + '</div></div>';
+    document.getElementById('uploads').appendChild(el);
+    return el;
+  }
+
+  function uploadNext() {
+    if (busy || !queue.length) return;
+    busy = true;
+    var job = queue.shift();
+    var xhr = new XMLHttpRequest();
+    xhr.open('PUT', 'up?name=' + encodeURIComponent(job.file.name));
+    xhr.upload.onprogress = function (e) {
+      if (e.lengthComputable) { job.el.querySelector('.pct').textContent = Math.round(e.loaded / e.total * 100) + '%'; }
+    };
+    xhr.onload = function () {
+      var r = null;
+      try { r = JSON.parse(xhr.responseText); } catch (e) { r = null; }
+      // the PC's own byte count decides this, not ours: a transfer that died half way
+      // must never read as done just because the request answered
+      var done = (xhr.status === 200 && r && r.ok === true && typeof r.size === 'number' && r.size === job.file.size);
+      if (done) {
+        job.el.querySelector('.pct').textContent = T('تم (', 'Done (') + human(r.size) + ')';
+        job.el.classList.add('ok');
+      } else {
+        var got = (r && typeof r.got === 'number') ? r.got : -1;
+        var why = (got >= 0) ? ('وصل ' + human(got) + ' من ' + human(job.file.size))
+                             : ((r && r.error) ? String(r.error) : (xhr.status === 200 ? T('المقاس مش مطابق', 'the size does not match') : ('HTTP ' + xhr.status)));
+        job.el.querySelector('.pct').textContent = 'فشل — الملف مش كامل: ' + why;
+        job.el.classList.add('bad');
+      }
+      busy = false; uploadNext(); loadFiles();
+    };
+    xhr.onerror = function () {
+      job.el.querySelector('.pct').textContent = T('فشل الاتصال', 'Connection failed');
+      job.el.classList.add('bad');
+      busy = false; uploadNext();
+    };
+    xhr.send(job.file);
+  }
+
+  document.getElementById('fileinput').addEventListener('change', function (e) {
+    var fs = e.target.files;
+    for (var i = 0; i < fs.length; i++) { queue.push({ file: fs[i], el: addRow(fs[i].name) }); }
+    e.target.value = '';
+    uploadNext();
+  });
+
+  document.addEventListener('visibilitychange', function () {
+    running = !document.hidden;
+    if (!useStream) { if (running) { tStart = performance.now(); frames = 0; next(); } return; }
+    if (running) { if (!paused && tab === 'screen') { startStream(); } }
+    else { img.onerror = null; img.removeAttribute('src'); if (audioOn) { stopAudio(); } }
+  });
+
+  window.__slState = function () {
+    return { audioOn: audioOn, actx: actx ? actx.state : null, rate: actx ? actx.sampleRate : 0, stats: audioStats };
+  };
+
+  loadMonitors();
+  setInterval(loadMonitors, 10000);
+
+  if (window.__VIEWONLY) { document.body.className = 'viewonly'; }
+  setTab(location.hash === '#files' ? 'files' : 'screen');
+  if (useStream) { startStream(); } else { next(); }
+  if (!isLocal) { pollOffer(); }
+})();
+</script>
+
+<script>
+/* Arabic is the page's own text; English is an overlay applied on top of it, so a
+   missing entry leaves Arabic in place instead of a blank. */
+var LANG = (function () { try { return localStorage.getItem('sl_lang') || 'ar'; } catch (e) { return 'ar'; } })();
+var EN = { "لف التليفون بالعرض عشان تشوف الشاشة أكبر": "Turn the phone sideways for a bigger picture", "الاتصال بالكمبيوتر انقطع. تأكد إن البرنامج لسه شغال على الكمبيوتر وإنكم على نفس الواي فاي.": "The connection to the PC dropped. Check the program is still running and that you are on the same WiFi.", "الكمبيوتر مقفول": "The PC is locked", "افتحه من الكمبيوتر بالباسورد عشان الصورة ترجع.": "Unlock it on the PC and the picture comes back.", "امسح الكود بكاميرا تليفونك": "Scan the code with your phone camera", "أو اكتب العنوان ده في متصفح تليفونك، وانت على نفس الواي فاي.": "or type this address in your phone browser, on the same WiFi.", "ابعت من التليفون للكمبيوتر": "Send from the phone to the PC", "صور أو فيديوهات أو أي ملف. بيتحفظ على الكمبيوتر في الفولدر ده:": "Photos, videos or any file. It is saved on the PC in this folder:", "اختار ملفات تتبعت": "Pick files to send", "الملفات اللي على الكمبيوتر": "Files on the PC", "تحديث": "Refresh", "أي ملف تحطه في الفولدر اللي فوق هيظهر هنا، وتقدر تنزّله على تليفونك.": "Any file you put in that folder shows here, and you can download it to your phone.", "الجودة": "Quality", "الشاشة": "Screen", "إيقاف": "Pause", "ملء الشاشة": "Full screen", "تكبير": "Zoom" };
+function T(ar, en) { return LANG === 'en' ? en : ar; }
+function applyLangToDom() {
+  if (LANG !== 'en') { return; }
+  try {
+    var w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, null, false), n, list = [];
+    while ((n = w.nextNode())) { list.push(n); }
+    for (var i = 0; i < list.length; i++) {
+      var raw = list[i].nodeValue, key = raw.trim();
+      if (key && EN[key]) { list[i].nodeValue = raw.replace(key, EN[key]); }
+    }
+    var els = document.querySelectorAll('[placeholder],[title],[aria-label]');
+    for (var j = 0; j < els.length; j++) {
+      var attrs = ['placeholder', 'title', 'aria-label'];
+      for (var a = 0; a < attrs.length; a++) {
+        var v = els[j].getAttribute(attrs[a]);
+        if (v && EN[v.trim()]) { els[j].setAttribute(attrs[a], EN[v.trim()]); }
+      }
+    }
+    document.documentElement.dir = 'ltr';
+    document.documentElement.lang = 'en';
+  } catch (e) {}
+}
+window.addEventListener('load', function () {
+  applyLangToDom();
+  fetch('lang', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (d) {
+    var srv = (d && d.lang === 'en') ? 'en' : 'ar';
+    try { localStorage.setItem('sl_lang', srv); } catch (e) {}
+    var done = false;
+    try { done = sessionStorage.getItem('sl_lang_reload') === '1'; } catch (e) {}
+    if (srv !== LANG && !done) {
+      try { sessionStorage.setItem('sl_lang_reload', '1'); } catch (e) {}
+      location.reload();
+    }
+  }).catch(function () {});
+});
+</script>
+</body>
+</html>

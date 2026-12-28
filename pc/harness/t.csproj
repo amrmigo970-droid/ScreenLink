@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>t</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <NoWarn>CS0414;CS0169;CS0649;CS0219;CS0162</NoWarn>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="/workspace/build281/src/Sockets.cs" />
+    <Compile Include="/workspace/build281/src/Recorder.cs" />
+    <Compile Include="/workspace/build281/src/Cam.cs" />
+    <Compile Include="/workspace/build281/src/Mic.cs" />
+    <Compile Include="/workspace/build281/src/Clip.cs" />
+    <Compile Include="/workspace/build281/src/Server.cs" />
+    <Compile Include="/workspace/build281/src/Stubs.cs" />
+    <Compile Include="/workspace/build281/src/Marker.cs" />
+    <Compile Include="/workspace/build281/src/Clock.cs" />
+    <Compile Include="/workspace/build281/src/Volume.cs" />
+    <Compile Include="/workspace/build281/src/Lang.cs" />
+    <Compile Include="/workspace/build281/src/Qr.cs" />
+    <Compile Include="/workspace/build281/src/Icons.cs" />
+    <Compile Include="Program.cs" />
+  </ItemGroup>
+</Project>
