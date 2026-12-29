@@ -4,7 +4,7 @@
 
 ![0 accounts, 0 internet, 2-way everything, free under the MIT licence](docs/images/stats.png)
 
-![Windows, Android, same Wi-Fi, no internet, no account, MIT license, v3.3.5](docs/images/badges.png)
+![Windows, Android, same Wi-Fi, no internet, no account, MIT license](docs/images/badges.png)
 
 <p align="center">
   <img src="docs/images/demo.gif" width="800" alt="ScreenLink in use: the five tabs, the files tab, a clipboard item arriving, and the sound switch turning on.">
